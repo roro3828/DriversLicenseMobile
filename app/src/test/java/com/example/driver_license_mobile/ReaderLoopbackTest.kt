@@ -1,9 +1,9 @@
 package com.example.driver_license_mobile
 
+import com.example.driver_license_mobile.apdu.hexToBytes
 import com.example.driver_license_mobile.apdu.toHex
 import com.example.driver_license_mobile.card.CardException
 import com.example.driver_license_mobile.card.KenmenPin
-import com.example.driver_license_mobile.card.KenmenRawData
 import com.example.driver_license_mobile.card.LicenseCardData
 import com.example.driver_license_mobile.card.MynaLicenseReader
 import com.example.driver_license_mobile.card.ReadRequest
@@ -11,7 +11,6 @@ import com.example.driver_license_mobile.hce.LoopbackTransport
 import com.example.driver_license_mobile.hce.VirtualMynaCard
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -22,7 +21,7 @@ class ReaderLoopbackTest {
 
     @Test
     fun readsWithExtendedLength() {
-        val t = LoopbackTransport(VirtualMynaCard(data, pin = "1234"), supportsExtendedLength = true)
+        val t = LoopbackTransport(VirtualMynaCard(data), supportsExtendedLength = true)
         val r = MynaLicenseReader(t).read(ReadRequest("1234"))
         assertArrayEquals(data.licenseRecord, r.licenseRecord)
         assertArrayEquals(data.signatureRecord, r.signatureRecord)
@@ -32,50 +31,45 @@ class ReaderLoopbackTest {
 
     @Test
     fun readsWithShortApdusOnly() {
-        val t = LoopbackTransport(VirtualMynaCard(data, pin = "1234"), supportsExtendedLength = false)
+        val t = LoopbackTransport(VirtualMynaCard(data), supportsExtendedLength = false)
         val r = MynaLicenseReader(t).read(ReadRequest("1234"))
         assertArrayEquals(data.licenseRecord, r.licenseRecord)
         assertArrayEquals(data.signatureRecord, r.signatureRecord)
     }
 
     @Test
-    fun defaultPinWhenPinNotSet() {
-        val card = VirtualMynaCard(data, pin = null)
-        val r = MynaLicenseReader(LoopbackTransport(card)).read(ReadRequest("0000"))
-        assertArrayEquals(data.licenseRecord, r.licenseRecord)
+    fun anyFourDigitPinIsAccepted() {
+        for (pin in listOf("0000", "1234", "9999")) {
+            val r = MynaLicenseReader(LoopbackTransport(VirtualMynaCard(data))).read(ReadRequest(pin))
+            assertArrayEquals(data.licenseRecord, r.licenseRecord)
+        }
     }
 
     @Test
-    fun wrongPinReportsRemainingAndGuardStopsAt3() {
-        val card = VirtualMynaCard(data, pin = "1234")
-        val reader = MynaLicenseReader(LoopbackTransport(card))
-        for (expected in 9 downTo 3) {
-            try {
-                reader.read(ReadRequest("9999")); fail()
-            } catch (e: CardException.WrongPin) {
-                assertEquals(expected, e.remaining)
-            }
-        }
-        // 残り3回 → 照合しない（正しい PIN でも）
+    fun cardPinSettingIsAlwaysReportedAsSet() {
+        // 元カードが「PINを設定しない」でも、HCE では C1 01 01 を返す（リーダに **** を送らせない）
+        val src = LicenseCardData(0, "C1 01 00".hexToBytes(), data.licenseRecord, data.signatureRecord)
+        val r = MynaLicenseReader(LoopbackTransport(VirtualMynaCard(src))).read(ReadRequest("1234"))
+        assertEquals("C10101", r.pinSetting.toHex())
+    }
+
+    @Test
+    fun kenmenApIsSelectOnly() {
+        // 券面事項入力補助AP は SELECT だけ。暗証番号の EF を選べないので氏名等は読めない
         try {
-            reader.read(ReadRequest("1234")); fail()
-        } catch (e: CardException.RetryGuard) {
-            assertEquals(3, e.remaining)
+            MynaLicenseReader(LoopbackTransport(VirtualMynaCard(data)))
+                .read(ReadRequest("1234", KenmenPin.InputHelper("1234"))); fail()
+        } catch (e: CardException.Status) {
+            assertEquals(0x6A82, e.sw)
         }
     }
 
     @Test
-    fun readsKenmenAttributesWithoutCardAuth() {
-        val kenmen = KenmenRawData(
-            attributes = TestData.ber(0xFF20, TestData.ber(0xDF22, "テスト 太郎".toByteArray())),
-            attributeSignature = null, caPublicKey = null, cardPublicKey = null,
-            challengeDigestInfo = null, challengeSignature = null,
-        )
-        val src = LicenseCardData(0, data.pinSetting, data.licenseRecord, data.signatureRecord, kenmen)
-        val r = MynaLicenseReader(LoopbackTransport(VirtualMynaCard(src, pin = "1234")))
-            .read(ReadRequest("1234", KenmenPin.InputHelper("1234")))
-        assertArrayEquals(kenmen.attributes.copyOf(kenmen.attributes.size), r.kenmen!!.attributes)
-        assertNull(r.kenmen!!.challengeSignature) // 仮想カードはカード認証できない
+    fun noStoredData() {
+        try {
+            MynaLicenseReader(LoopbackTransport(VirtualMynaCard(null))).read(ReadRequest("1234")); fail()
+        } catch (_: CardException.NoLicenseApplet) {
+        }
     }
 
     @Test

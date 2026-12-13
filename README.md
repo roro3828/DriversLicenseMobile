@@ -16,7 +16,7 @@ tlv/      標準 BER-TLV と、免許情報用 TLV（タグ C1〜10D、0x100 以
 card/     AID・EF 定義、CardSession（SELECT/READ BINARY/VERIFY）、MynaLicenseReader、生データ LicenseCardData
 model/    DriverLicense（001B の解釈）、LicenseSignatureRecord（001C）、KenmenAttributes（4属性）
 verify/   TrustStore、LicenseSignatureVerifier、KenmenVerifier
-hce/      VirtualMynaCard（カード側の APDU 処理）、LoopbackTransport
+hce/      HCE。MynaHceService、VirtualMynaCard（AppletRouter + AID ごとの Applet）、LoopbackTransport
 nfc/      IsoDepTransport（実カード）
 storage/  SecureLicenseStore
 ```
@@ -36,17 +36,35 @@ storage/  SecureLicenseStore
 
 保存するのは解釈後の値ではなく **EF のバイト列そのもの**（001A/001B/001C、任意で 0002/0003/0004/0007）。こうしておくと、署名をあとから何度でも検証し直せる。また、HCE で READ BINARY の応答としてそのまま返せる。
 
-`hce/VirtualMynaCard` は SELECT（AID/EF）・VERIFY（P2=80、試行回数つき）・READ BINARY（短縮・拡張 Le、オフセット指定）を実装したカード側の処理。現状はリーダのテスト（`ReaderLoopbackTest`）で使っている。HCE を入れるときの作業は次のとおり。
+### HCE
 
-1. `HostApduService` を作り、`processCommandApdu` → `VirtualMynaCard.process`、`onDeactivated` → `reset` とつなぐ
-2. `res/xml/apduservice.xml` に AID `A0000002310600000000000000000000` と `D3921000310001010408` を登録し、manifest のコメントアウト部分を有効にする
-3. HCE 用の PIN を決める（カードの PIN は保存していない）
+ホーム画面のスイッチ「HCE でマイナ免許証として応答する」を有効にすると、このスマホを NFC リーダにかざしたときに保存データを返す。初期状態は無効で、保存データを削除すると自動で無効に戻る。端末のロック解除中だけ応答する（`requireDeviceUnlock`）。
+
+| AID | 中身 | 応答 |
+|---|---|---|
+| `A0 00 00 02 31 06 00 … 00`（警察のカードAP） | `hce/LicenseApplet` | 全機能（下記） |
+| `D3 92 10 00 31 00 01 01 04 08`（券面事項入力補助AP） | `hce/SelectOnlyApplet` | SELECT に `90 00` を返すだけ。他は `6A 82`／`6D 00` |
+
+警察のカードAP の動作（docs/driver.md「通信の流れ」#5〜#10 を `HceCardTest` でそのまま再現して確認）:
+
+- **SELECT FILE**：0006・001A・001B・001C（P1=02/00）
+- **001A**：元カードの値にかかわらず常に `C1 01 01`（PINを設定する）を返す。b1=0 だとリーダが数字でないデフォルトPIN `****` を送ってくるため
+- **VERIFY**：**4桁の数字なら何でも `90 00`**。P2=80（0006 を選んでから）と P2=82（仕様書 別添3-1）に対応。それ以外のデータは失敗で `63 CA`。**試行回数は数えず、ロックもしない**（残り回数は常に仕様上の上限10回として返す）。データなしの VERIFY は照合済みなら `90 00`、未照合なら `63 CA`。照合状態は AP を選び直すか、接続が切れるとリセットされる
+- **READ BINARY**：001B・001C は VERIFY の後だけ読める。オフセット指定・短縮EF-ID 指定（SFI=EF-ID の下位5ビット）、短縮 Le・拡張 Le に対応
+- 保存データがなければ警察のカードAP は存在しない扱い（SELECT に `6A 82`）
+
+**券面事項入力補助AP を消すとき**は次の3か所を削除する：`hce/SelectOnlyApplet.kt`、`hce/VirtualMynaCard.kt` の `SelectOnlyApplet(MynaAid.KENMEN_HOJO)` の行、`res/xml/apduservice.xml` の該当 `aid-group`。
+
+ログは logcat のタグ `MynaHce` に、コマンドの先頭4バイトと SW だけを出す（暗証番号を含むデータ部は出さない）。
 
 制約は次のとおり。
 
 - Android の HCE は ISO-DEP（NFC-A）でしか応答しない。実カードは Type B なので、Type B を前提にしたリーダとはつながらない
-- カード秘密鍵は取り出せないので、`80 2A` によるカード認証は再現できない（`6D00` を返す）
-- 免許情報の電子署名は元データのまま検証できる
+- 拡張長 APDU（001B を1回で読む `00 B0 00 00 00 00 00`）を HCE で受けられるかは端末の NFC コントローラ次第。受けられない端末では、リーダ側が 256 バイトずつの分割読み出しに切り替える必要がある
+- カード秘密鍵は取り出せないので、`80 2A` によるカード認証は再現できない
+- 免許情報の電子署名は元データのまま返すので、読み取った側で検証できる
+- 同じ AID を登録した別アプリがあると、どちらが応答するかは Android が選ばせる（カテゴリ `other`）
+- 同じ端末の中でアプリから HCE へ APDU を送る方法はない。テストは `LoopbackTransport` で読み取り処理と直結するか、端末を2台使う
 
 ## 未対応・推定の部分
 

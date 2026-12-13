@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">マイナ免許証リーダー</string>
+    <string name="hce_service_description">マイナ免許証（保存データ）</string>
+    <string name="hce_aid_license">警察のカードAP</string>
+    <string name="hce_aid_kenmen">券面事項入力補助AP（SELECTのみ）</string>
 </resources>

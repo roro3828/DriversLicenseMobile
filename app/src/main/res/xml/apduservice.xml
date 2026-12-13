@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HCE で応答する AID。端末のロック解除中のみ応答する -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/hce_service_description"
+    android:requireDeviceUnlock="true">
+
+    <!-- 警察のカードAP（インスタンスAID）。全機能 -->
+    <aid-group
+        android:category="other"
+        android:description="@string/hce_aid_license">
+        <aid-filter android:name="A0000002310600000000000000000000" />
+    </aid-group>
+
+    <!-- 券面事項入力補助AP。SELECT に 90 00 を返すだけ（hce/SelectOnlyApplet.kt）。不要になったらこの aid-group を消す -->
+    <aid-group
+        android:category="other"
+        android:description="@string/hce_aid_kenmen">
+        <aid-filter android:name="D3921000310001010408" />
+    </aid-group>
+</host-apdu-service>

@@ -109,12 +109,14 @@ object StatusWord {
     const val OK = 0x9000
     const val END_OF_FILE = 0x6282
     const val WRONG_LENGTH = 0x6700
+    const val INCOMPATIBLE_FILE = 0x6981
     const val SECURITY_NOT_SATISFIED = 0x6982
     const val AUTH_BLOCKED = 0x6983
     const val NO_CURRENT_EF = 0x6986
     const val FUNCTION_NOT_SUPPORTED = 0x6A81
     const val FILE_NOT_FOUND = 0x6A82
     const val INCORRECT_P1P2 = 0x6A86
+    const val REFERENCE_NOT_FOUND = 0x6A88
     const val WRONG_P1P2 = 0x6B00
     const val INS_NOT_SUPPORTED = 0x6D00
     const val CLA_NOT_SUPPORTED = 0x6E00

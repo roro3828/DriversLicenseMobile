@@ -42,6 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
+import com.example.driver_license_mobile.hce.HceSettings
 import com.example.driver_license_mobile.ui.LicenseDetail
 import com.example.driver_license_mobile.ui.ReadForm
 import com.example.driver_license_mobile.ui.theme.Driver_license_mobileTheme
@@ -168,8 +173,10 @@ private fun Home(
             Button(onClick = onRead, enabled = nfcAvailable) { Text(if (stored == null) "カードを読み取る" else "読み取り直す") }
             if (stored != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("削除") }
         }
+        if (stored != null) HceSwitch()
         Text(
-            "データはこの端末内にだけ暗号化して保存され、外部へ送信されません（インターネット権限なし）。",
+            "データはこの端末内にだけ暗号化して保存し、インターネットには送信しません（インターネット権限なし）。" +
+                "HCE を有効にしたときだけ、端末をかざした NFC リーダへ送ります。",
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -182,6 +189,34 @@ private fun Home(
             confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("削除") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("キャンセル") } },
         )
+    }
+}
+
+/** HCE（このスマホをマイナ免許証としてリーダにかざせるようにする）の有効・無効 */
+@Composable
+private fun HceSwitch() {
+    val context = LocalContext.current
+    if (!HceSettings.isSupported(context)) {
+        Text("この端末は HCE（カードエミュレーション）に対応していません", style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    var enabled by remember { mutableStateOf(HceSettings.isEnabled(context)) }
+    Row(
+        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
+            HceSettings.setEnabled(context, it)
+            enabled = HceSettings.isEnabled(context)
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("HCE でマイナ免許証として応答する", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "有効にすると、ロック解除中にこのスマホを NFC リーダへかざしたとき、保存した免許情報を返します。" +
+                    "暗証番号は4桁の数字なら何でも通ります。",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.padding(start = 8.dp))
     }
 }
 

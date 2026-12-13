@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.driver_license_mobile.card.CardException
 import com.example.driver_license_mobile.card.MynaLicenseReader
 import com.example.driver_license_mobile.card.ReadRequest
+import com.example.driver_license_mobile.hce.HceSettings
 import com.example.driver_license_mobile.nfc.IsoDepTransport
 import com.example.driver_license_mobile.storage.SecureLicenseStore
 import com.example.driver_license_mobile.verify.TrustStore
@@ -105,6 +106,8 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteStored() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { store.delete() }
+            // 返すデータがなくなるので HCE も止める
+            HceSettings.setEnabled(getApplication(), false)
             state = UiState.Home(null)
         }
     }

@@ -5,9 +5,8 @@
     <!-- INTERNET 権限は付けない：読み取ったデータを外部へ送らない -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
-    <!-- 将来 HCE を有効にするときに required=false で追加する
+    <!-- HCE は任意機能（非対応端末でも読み取りは使える） -->
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
-    -->
 
     <application
         android:allowBackup="false"
@@ -32,20 +31,19 @@
             </intent-filter>
         </activity>
 
-        <!--
-            将来の HCE（hce/VirtualMynaCard を HostApduService から呼ぶ）:
-            <service
-                android:name=".hce.MynaHceService"
-                android:exported="true"
-                android:permission="android.permission.BIND_NFC_SERVICE">
-                <intent-filter>
-                    <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
-                </intent-filter>
-                <meta-data
-                    android:name="android.nfc.cardemulation.host_apdu_service"
-                    android:resource="@xml/apduservice" />
-            </service>
-        -->
+        <!-- HCE。初期状態は無効で、アプリの画面から有効にする（hce/HceSettings） -->
+        <service
+            android:name=".hce.MynaHceService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/apduservice" />
+        </service>
     </application>
 
 </manifest>
