@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,11 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.driver_license_mobile.LicenseViewData
+import com.example.driver_license_mobile.ui.theme.failureColors
+import com.example.driver_license_mobile.ui.theme.successColors
 import com.example.driver_license_mobile.verify.LicenseVerification
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -122,9 +125,13 @@ fun LicenseDetail(
 private fun VerificationCard(v: LicenseViewData) {
     val ver = v.verification
     val ok = ver.status == LicenseVerification.Status.VALID
-    val bg = if (ok) Color(0xFFE6F4EA) else Color(0xFFFCE8E6)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.background(bg).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // 背景と文字色を組で指定する（文字色をテーマ任せにするとダークモードで背景と同化する）
+    val colors = if (ok) successColors() else failureColors()
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.container, contentColor = colors.content),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 if (ok) "✓ 免許情報の電子署名を確認しました" else "✗ 免許情報の電子署名を確認できません",
                 style = MaterialTheme.typography.titleSmall,
@@ -139,7 +146,11 @@ private fun VerificationCard(v: LicenseViewData) {
             if (ver.detail.isNotEmpty()) {
                 // 失敗時は最初から開く。長押しで選択・コピーできる
                 var open by rememberSaveable { mutableStateOf(!ok) }
-                TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
+                TextButton(
+                    onClick = { open = !open },
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
+                ) {
                     Text(if (open) "診断情報を閉じる" else "診断情報を表示")
                 }
                 if (open) SelectionContainer {
@@ -148,7 +159,7 @@ private fun VerificationCard(v: LicenseViewData) {
             }
 
             v.kenmenVerification?.let { k ->
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.content.copy(alpha = 0.3f))
                 Text("券面事項入力補助AP（カード内の鍵で検証。上位CAは未検証）", style = MaterialTheme.typography.labelMedium)
                 Check("4属性のハッシュ一致", k.attributesHashMatches)
                 Check("4属性ハッシュへの署名", k.attributesSignedByCa)
@@ -188,7 +199,7 @@ private fun Photo(v: LicenseViewData, decoder: Jp2Decoder, onExport: () -> Unit)
             Image(bmp.asImageBitmap(), contentDescription = "顔写真", Modifier.size(width = 120.dp, height = 150.dp))
         } else {
             Box(
-                Modifier.size(width = 120.dp, height = 150.dp).background(Color(0xFFE0E0E0)),
+                Modifier.size(width = 120.dp, height = 150.dp).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -196,6 +207,7 @@ private fun Photo(v: LicenseViewData, decoder: Jp2Decoder, onExport: () -> Unit)
                     else "JPEG2000\n" + (v.photoInfo?.let { "${it.width}×${it.height}" } ?: ""),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
