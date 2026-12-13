@@ -1,0 +1,195 @@
+package com.example.driver_license_mobile
+
+import android.nfc.NfcAdapter
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.driver_license_mobile.ui.LicenseDetail
+import com.example.driver_license_mobile.ui.ReadForm
+import com.example.driver_license_mobile.ui.theme.Driver_license_mobileTheme
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val vm: LicenseViewModel by viewModels()
+    private var nfc: NfcAdapter? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        nfc = NfcAdapter.getDefaultAdapter(this)
+
+        // カード待ち〜読み取り中で画面が前面のときだけリーダモードにする。
+        // 読み取り中に disableReaderMode するとカードとの接続が切れるので、Reading でも有効のままにする
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                snapshotFlow { vm.state.let { it is UiState.Scanning || it is UiState.Reading } }.collect { active ->
+                    if (active) enableReader() else nfc?.disableReaderMode(this@MainActivity)
+                }
+            }
+        }
+
+        setContent {
+            Driver_license_mobileTheme {
+                App(vm, nfcAvailable = nfc != null, nfcEnabled = { nfc?.isEnabled == true })
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        nfc?.disableReaderMode(this)
+    }
+
+    private fun enableReader() {
+        val adapter = nfc ?: return
+        val extras = Bundle().apply { putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 1000) }
+        // マイナンバーカードは Type B。NDEF チェックは不要なので飛ばす
+        adapter.enableReaderMode(
+            this,
+            { tag -> vm.onTagDiscovered(tag) },
+            NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
+            extras,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun App(vm: LicenseViewModel, nfcAvailable: Boolean, nfcEnabled: () -> Boolean) {
+    var showForm by rememberSaveable { mutableStateOf(false) }
+    val state = vm.state
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = { TopAppBar(title = { Text("マイナ免許証リーダー") }) },
+    ) { inner ->
+        val m = Modifier.padding(inner).fillMaxSize()
+        when (state) {
+            UiState.Loading, UiState.Reading -> Centered(m) {
+                CircularProgressIndicator()
+                Text(if (state == UiState.Reading) "読み取り中…\nカードを動かさないでください" else "読み込み中…", textAlign = TextAlign.Center)
+            }
+
+            UiState.Scanning -> {
+                BackHandler { vm.cancelScan() }
+                Centered(m) {
+                    Text("マイナンバーカードをスマートフォンの背面にかざしてください", textAlign = TextAlign.Center)
+                    if (!nfcEnabled()) Text("NFC がオフになっています。設定でオンにしてください", color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = vm::cancelScan) { Text("キャンセル") }
+                }
+            }
+
+            is UiState.Error -> Centered(m) {
+                Text(state.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                state.detail?.let { Text("詳細: $it", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                Button(onClick = vm::backHome) { Text("戻る") }
+            }
+
+            is UiState.Home -> if (showForm) {
+                BackHandler { showForm = false }
+                ReadForm(
+                    onSubmit = { showForm = false; vm.startScan(it) },
+                    onCancel = { showForm = false },
+                    modifier = m,
+                )
+            } else {
+                Home(state.stored, nfcAvailable, onRead = { showForm = true }, onDelete = vm::deleteStored, modifier = m)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Home(
+    stored: LicenseViewData?,
+    nfcAvailable: Boolean,
+    onRead: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val exportPhoto = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jp2")) { uri ->
+        val jp2 = stored?.license?.photoJp2
+        if (uri != null && jp2 != null) {
+            val ok = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(jp2) } }.isSuccess
+            Toast.makeText(context, if (ok) "書き出しました" else "書き出しに失敗しました", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!nfcAvailable) {
+            Text("この端末は NFC に対応していないため、カードを読み取れません", color = MaterialTheme.colorScheme.error)
+        }
+        if (stored == null) {
+            Text("保存されたデータはありません。", style = MaterialTheme.typography.bodyLarge)
+        } else {
+            LicenseDetail(stored, onExportPhoto = { exportPhoto.launch("license_photo.jp2") })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onRead, enabled = nfcAvailable) { Text(if (stored == null) "カードを読み取る" else "読み取り直す") }
+            if (stored != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("削除") }
+        }
+        Text(
+            "データはこの端末内にだけ暗号化して保存され、外部へ送信されません（インターネット権限なし）。",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("保存データを削除") },
+            text = { Text("端末に保存した免許情報を削除します。元に戻せません。") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("削除") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("キャンセル") } },
+        )
+    }
+}
+
+@Composable
+private fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier.padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
+}
