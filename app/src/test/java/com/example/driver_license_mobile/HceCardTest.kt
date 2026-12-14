@@ -90,19 +90,31 @@ class HceCardTest {
     }
 
     @Test
-    fun verifyWithShortEfIdFromSpec() {
-        // 仕様書 別添3-1 の P2=82。0006 を選ばずに照合できる
+    fun verifyWithShortEfId() {
+        // P2 の下位5ビット = 06 → 0006。SELECT せずに照合できる
         sw(selectPolice)
-        assertEquals("9000", sw("00 20 00 82 04 31 32 33 34"))
+        assertEquals("9000", sw("00 20 00 86 04 31 32 33 34"))
         assertEquals("9000", sw("00 A4 02 0C 02 00 1B"))
         assertEquals(256, body("00 B0 00 00 00").size)
     }
 
     @Test
-    fun verifyNeedsPinEfForP2_80() {
-        sw(selectPolice); sw("00 A4 02 0C 02 00 1B")
-        assertEquals("6986", verify("1234"))
+    fun shortEfIdDoesNotChangeCurrentEf() {
+        sw(selectPolice); sw("00 A4 02 0C 02 00 1A")
+        assertEquals("9000", sw("00 20 00 86 04 31 32 33 34"))
+        assertEquals("C10101", body("00 B0 00 00 00").toHex())   // カレントEF は 001A のまま
+    }
+
+    @Test
+    fun verifyTargetMustBePinEf() {
+        sw(selectPolice)
+        assertEquals("6986", verify("1234"))                       // P2=80 で EF 未選択
+        sw("00 A4 02 0C 02 00 1B")
+        assertEquals("6981", verify("1234"))                       // カレントEF が 001B
+        assertEquals("6981", sw("00 20 00 9B 04 31 32 33 34"))      // SFI=1B は PIN ではない
+        assertEquals("6A88", sw("00 20 00 82 04 31 32 33 34"))      // SFI=02 の EF は無い
         assertEquals("6A88", sw("00 20 00 81 04 31 32 33 34"))
+        assertEquals("6A86", sw("00 20 01 86 04 31 32 33 34"))      // P1 は 00 のみ
     }
 
     @Test

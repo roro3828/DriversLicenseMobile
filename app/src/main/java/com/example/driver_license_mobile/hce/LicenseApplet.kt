@@ -20,7 +20,8 @@ import com.example.driver_license_mobile.card.MynaIns
  *
  * 対応コマンド:
  * - SELECT FILE：EF-ID 指定（P1=02 または 00、P2=0C/00/04）
- * - VERIFY：P2=80（カレントEF が 0006）または P2=82（仕様書 別添3-1 の短縮EF-ID指定）。
+ * - VERIFY：P2 の下位5ビットが 0 ならカレントEF、それ以外なら下位5ビットを短縮EF-ID として照合対象を決める
+ *   （例：P2=80 は 0006 を SELECT してから、P2=86 は SELECT なしで 0006）。対象は 0006 だけ。
  *   **4桁の数字なら何でも成功**。それ以外は失敗で `63 CA`。試行回数は数えず、ロックもしない
  *   （残り回数は常に仕様上の上限10回として返す）。データなしなら照合済みで `90 00`、未照合で `63 CA`
  * - READ BINARY：オフセット指定（P1 の b8=0）と短縮EF-ID指定（P1 の b8=1、SFI は EF-ID の下位5ビット）。
@@ -76,11 +77,15 @@ class LicenseApplet(data: LicenseCardData) : Applet {
 
     private fun verify(c: CommandApdu): ResponseApdu {
         if (c.p1 != 0x00) return ResponseApdu.status(StatusWord.INCORRECT_P1P2)
-        when (c.p2) {
-            0x80 -> if (currentEf != LicenseEf.PIN) return ResponseApdu.status(StatusWord.NO_CURRENT_EF)
-            0x82 -> {}
-            else -> return ResponseApdu.status(StatusWord.REFERENCE_NOT_FOUND)
+        val sfi = c.p2 and 0x1F
+        val target = if (sfi == 0) {
+            currentEf ?: return ResponseApdu.status(StatusWord.NO_CURRENT_EF)
+        } else {
+            // カレントEF は変えない
+            (files.keys + LicenseEf.PIN).firstOrNull { it and 0x1F == sfi }
+                ?: return ResponseApdu.status(StatusWord.REFERENCE_NOT_FOUND)
         }
+        if (target != LicenseEf.PIN) return ResponseApdu.status(StatusWord.INCOMPATIBLE_FILE)
         if (c.data.isEmpty()) {
             return ResponseApdu.status(if (verified) StatusWord.OK else StatusWord.retries(MAX_TRIES))
         }
