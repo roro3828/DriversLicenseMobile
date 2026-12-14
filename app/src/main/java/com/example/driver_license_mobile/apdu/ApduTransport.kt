@@ -18,4 +18,5 @@ interface ApduTransport : Closeable {
     override fun close() {}
 }
 
-fun ApduTransport.send(command: CommandApdu): ResponseApdu = ResponseApdu.parse(transceive(command.encode()))
+fun ApduTransport.send(command: CommandApdu): ResponseApdu =
+    ResponseApdu.parse(transceive(command.encode()))

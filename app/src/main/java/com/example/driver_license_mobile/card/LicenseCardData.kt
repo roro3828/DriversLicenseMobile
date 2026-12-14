@@ -81,7 +81,9 @@ object LicenseCardDataCodec {
     }
 
     private fun DataOutputStream.writeBytes(b: ByteArray?) {
-        if (b == null) { writeInt(-1); return }
+        if (b == null) {
+            writeInt(-1); return
+        }
         writeInt(b.size); write(b)
     }
 

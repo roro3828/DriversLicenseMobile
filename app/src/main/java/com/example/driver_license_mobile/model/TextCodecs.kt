@@ -55,7 +55,12 @@ data class EraDate(val era: Int, val year: Int, val month: Int, val day: Int) {
         fun parse(b: ByteArray): EraDate? {
             val s = JisText.decodeJisX0201(b)
             if (s.length != 7 || !s.all(Char::isDigit)) return null
-            return EraDate(s.substring(0, 1).toInt(), s.substring(1, 3).toInt(), s.substring(3, 5).toInt(), s.substring(5, 7).toInt())
+            return EraDate(
+                s.substring(0, 1).toInt(),
+                s.substring(1, 3).toInt(),
+                s.substring(3, 5).toInt(),
+                s.substring(5, 7).toInt()
+            )
         }
     }
 }

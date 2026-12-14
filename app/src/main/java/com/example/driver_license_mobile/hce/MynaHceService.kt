@@ -23,12 +23,22 @@ class MynaHceService : HostApduService() {
         val c = card ?: VirtualMynaCard(loadData()).also { card = it }
         val response = c.process(commandApdu)
         // 暗証番号などが含まれうるのでデータ部は出さない
-        Log.d(TAG, "%s -> SW=%02X%02X".format(header(commandApdu), response[response.size - 2], response[response.size - 1]))
+        Log.d(
+            TAG,
+            "%s -> SW=%02X%02X".format(
+                header(commandApdu),
+                response[response.size - 2],
+                response[response.size - 1]
+            )
+        )
         return response
     }
 
     override fun onDeactivated(reason: Int) {
-        Log.d(TAG, "deactivated: " + if (reason == DEACTIVATION_LINK_LOSS) "link loss" else "deselected")
+        Log.d(
+            TAG,
+            "deactivated: " + if (reason == DEACTIVATION_LINK_LOSS) "link loss" else "deselected"
+        )
         card?.reset()
         card = null
     }
@@ -53,7 +63,7 @@ object HceSettings {
 
     fun isEnabled(context: Context): Boolean =
         context.packageManager.getComponentEnabledSetting(component(context)) ==
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.packageManager.setComponentEnabledSetting(

@@ -23,10 +23,11 @@ object RsaSignatureInspector {
          * @param algorithm ハッシュ算法（"SHA-256" など）
          * @param variant 一致した署名対象データ（[DataVariant.name]）
          */
-        data class Match(val digestInfo: Boolean, val algorithm: String, val variant: String) : Result {
+        data class Match(val digestInfo: Boolean, val algorithm: String, val variant: String) :
+            Result {
             val scheme: String
                 get() = (if (digestInfo) "PKCS#1 v1.5 + DigestInfo($algorithm)" else "PKCS#1 v1.5 + 生の$algorithm（DigestInfo なし）") +
-                    " / $variant"
+                        " / $variant"
         }
 
         /** パディングは正しい（鍵は合っている）が、ハッシュが一致しない */
@@ -47,7 +48,8 @@ object RsaSignatureInspector {
         "608648016503040203" to "SHA-512",
     )
 
-    private val RAW_HASH_BY_LENGTH = mapOf(20 to "SHA-1", 28 to "SHA-224", 32 to "SHA-256", 48 to "SHA-384", 64 to "SHA-512")
+    private val RAW_HASH_BY_LENGTH =
+        mapOf(20 to "SHA-1", 28 to "SHA-224", 32 to "SHA-256", 48 to "SHA-384", 64 to "SHA-512")
 
     fun inspect(key: RSAPublicKey, signature: ByteArray, variants: List<DataVariant>): Result {
         val em = open(key, signature) ?: return Result.BadPadding("署名値が法 n 以上")
@@ -69,15 +71,21 @@ object RsaSignatureInspector {
             algorithm = digestInfo.first; signedHash = digestInfo.second
         } else {
             algorithm = RAW_HASH_BY_LENGTH[payload.size]
-                ?: return Result.HashMismatch("PKCS#1 v1.5、中身は未知の形式（${payload.size}バイト）", payload)
+                ?: return Result.HashMismatch(
+                    "PKCS#1 v1.5、中身は未知の形式（${payload.size}バイト）",
+                    payload
+                )
             signedHash = payload
         }
-        val format = if (digestInfo != null) "PKCS#1 v1.5 + DigestInfo($algorithm)" else "PKCS#1 v1.5 + 生の$algorithm（DigestInfo なし）"
+        val format =
+            if (digestInfo != null) "PKCS#1 v1.5 + DigestInfo($algorithm)" else "PKCS#1 v1.5 + 生の$algorithm（DigestInfo なし）"
 
         val md = runCatching { MessageDigest.getInstance(algorithm) }.getOrNull()
             ?: return Result.HashMismatch("$format（未対応のハッシュ）", signedHash)
         for (v in variants) {
-            if (md.digest(v.bytes).contentEquals(signedHash)) return Result.Match(digestInfo != null, algorithm, v.name)
+            if (md.digest(v.bytes)
+                    .contentEquals(signedHash)
+            ) return Result.Match(digestInfo != null, algorithm, v.name)
         }
         return Result.HashMismatch(format, signedHash)
     }

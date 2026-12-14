@@ -2,7 +2,8 @@ package com.example.driver_license_mobile.card
 
 /** カードとのやりとりで起きるエラー。UI 用の日本語メッセージを持つ。 */
 sealed class CardException(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    class NotMynaCard : CardException("マイナンバーカードではないか、券面事項入力補助APが見つかりません")
+    class NotMynaCard :
+        CardException("マイナンバーカードではないか、券面事項入力補助APが見つかりません")
 
     class NoLicenseApplet : CardException("このカードには運転免許情報が記録されていません")
 
@@ -20,5 +21,8 @@ sealed class CardException(message: String, cause: Throwable? = null) : Exceptio
         CardException("%s に失敗しました（SW=%04X）".format(step, sw))
 
     class Io(cause: Throwable) :
-        CardException("カードとの通信が途切れました。カードを動かさずにもう一度かざしてください", cause)
+        CardException(
+            "カードとの通信が途切れました。カードを動かさずにもう一度かざしてください",
+            cause
+        )
 }

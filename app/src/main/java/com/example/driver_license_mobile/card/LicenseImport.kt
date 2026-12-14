@@ -21,20 +21,22 @@ object LicenseImport {
     }
 
     /** 免許情報だけ差し替える。署名・券面データは [current] があれば引き継ぐ */
-    fun withLicense(current: LicenseCardData?, license: ByteArray, now: Long): LicenseCardData = LicenseCardData(
-        readAtEpochMillis = now,
-        pinSetting = current?.pinSetting ?: DEFAULT_PIN_SETTING,
-        licenseRecord = fit(license, LicenseEf.LICENSE_SIZE),
-        signatureRecord = current?.signatureRecord ?: ByteArray(LicenseEf.SIGNATURE_SIZE),
-        kenmen = current?.kenmen,
-    )
+    fun withLicense(current: LicenseCardData?, license: ByteArray, now: Long): LicenseCardData =
+        LicenseCardData(
+            readAtEpochMillis = now,
+            pinSetting = current?.pinSetting ?: DEFAULT_PIN_SETTING,
+            licenseRecord = fit(license, LicenseEf.LICENSE_SIZE),
+            signatureRecord = current?.signatureRecord ?: ByteArray(LicenseEf.SIGNATURE_SIZE),
+            kenmen = current?.kenmen,
+        )
 
     /** 電子署名だけ差し替える。免許情報・券面データは [current] があれば引き継ぐ */
-    fun withSignature(current: LicenseCardData?, signature: ByteArray, now: Long): LicenseCardData = LicenseCardData(
-        readAtEpochMillis = now,
-        pinSetting = current?.pinSetting ?: DEFAULT_PIN_SETTING,
-        licenseRecord = current?.licenseRecord ?: ByteArray(LicenseEf.LICENSE_SIZE),
-        signatureRecord = fit(signature, LicenseEf.SIGNATURE_SIZE),
-        kenmen = current?.kenmen,
-    )
+    fun withSignature(current: LicenseCardData?, signature: ByteArray, now: Long): LicenseCardData =
+        LicenseCardData(
+            readAtEpochMillis = now,
+            pinSetting = current?.pinSetting ?: DEFAULT_PIN_SETTING,
+            licenseRecord = current?.licenseRecord ?: ByteArray(LicenseEf.LICENSE_SIZE),
+            signatureRecord = fit(signature, LicenseEf.SIGNATURE_SIZE),
+            kenmen = current?.kenmen,
+        )
 }

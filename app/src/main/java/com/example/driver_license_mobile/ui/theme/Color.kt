@@ -31,4 +31,7 @@ fun successColors(): StatusColors =
 /** 「検証失敗」はテーマのエラー色をそのまま使う */
 @Composable
 fun failureColors(): StatusColors =
-    StatusColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+    StatusColors(
+        MaterialTheme.colorScheme.errorContainer,
+        MaterialTheme.colorScheme.onErrorContainer
+    )

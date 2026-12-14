@@ -21,14 +21,17 @@ class TrustStore(val certificates: List<X509Certificate>) {
 
     /** 001C のシリアル番号（例 "3330303030313037"）は証明書シリアルの16進表記 */
     fun findBySerialHex(serialHex: String): List<X509Certificate> =
-        certificates.filter { it.serialNumber.toByteArray().dropLeadingZero().toHex().equals(serialHex, ignoreCase = true) }
+        certificates.filter {
+            it.serialNumber.toByteArray().dropLeadingZero().toHex()
+                .equals(serialHex, ignoreCase = true)
+        }
 
     /** [cert] の発行者候補（主体者名一致、AKI があれば SKI も一致） */
     fun findIssuers(cert: X509Certificate): List<X509Certificate> {
         val aki = authorityKeyId(cert)
         return certificates.filter { c ->
             c.subjectX500Principal == cert.issuerX500Principal &&
-                (aki == null || subjectKeyId(c)?.contentEquals(aki) != false)
+                    (aki == null || subjectKeyId(c)?.contentEquals(aki) != false)
         }
     }
 
@@ -43,8 +46,12 @@ class TrustStore(val certificates: List<X509Certificate>) {
         }
 
         internal fun readPemBlocks(text: String): List<ByteArray> {
-            val re = Regex("-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", RegexOption.DOT_MATCHES_ALL)
-            return re.findAll(text).map { Base64.getMimeDecoder().decode(it.groupValues[1].trim()) }.toList()
+            val re = Regex(
+                "-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----",
+                RegexOption.DOT_MATCHES_ALL
+            )
+            return re.findAll(text).map { Base64.getMimeDecoder().decode(it.groupValues[1].trim()) }
+                .toList()
         }
 
         /** X509v3 Subject Key Identifier (2.5.29.14) */

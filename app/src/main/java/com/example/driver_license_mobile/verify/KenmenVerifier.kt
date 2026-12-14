@@ -31,7 +31,12 @@ data class KenmenVerification(
 ) {
     /** カード内で確認できる範囲がすべて成立 */
     val allPassed: Boolean
-        get() = listOf(attributesHashMatches, attributesSignedByCa, cardKeySignedByCa, cardAuthenticated).all { it == true }
+        get() = listOf(
+            attributesHashMatches,
+            attributesSignedByCa,
+            cardKeySignedByCa,
+            cardAuthenticated
+        ).all { it == true }
 }
 
 object KenmenVerifier {
@@ -40,20 +45,25 @@ object KenmenVerifier {
         val attrs = runCatching { KenmenAttributes.parse(raw.attributes) }.getOrNull()
         val caKey = raw.caPublicKey?.let { runCatching { parseCaPublicKey(it) }.getOrNull() }
         val cardKeyTlv = raw.cardPublicKey?.let { runCatching { parseCardKey(it) }.getOrNull() }
-        val sigTlvs = raw.attributeSignature?.let { runCatching { BerTlv.parseOne(it).children() }.getOrNull() }
+        val sigTlvs = raw.attributeSignature?.let {
+            runCatching {
+                BerTlv.parseOne(it).children()
+            }.getOrNull()
+        }
 
         // DF32 = SHA-256(DF22..DF25)
         val hashOk = if (attrs?.hashedRange != null && sigTlvs != null) {
             val df32 = sigTlvs.find(0xDF32)?.value
-            df32 != null && MynaLicenseReader.sha256(raw.attributes.sliceArray(attrs.hashedRange)).contentEquals(df32)
+            df32 != null && MynaLicenseReader.sha256(raw.attributes.sliceArray(attrs.hashedRange))
+                .contentEquals(df32)
         } else null
 
         // DF33 = Sign_CA(SHA-256(DF31 TLV ‖ DF32 TLV))
         val attrSigOk = if (caKey != null && sigTlvs != null) {
-            val df31 = sigTlvs.find(0xDF31); val df32 = sigTlvs.find(0xDF32); val df33 = sigTlvs.find(0xDF33)
-            if (df31 != null && df32 != null && df33 != null) {
-                sha256Rsa(caKey, df31.encoded + df32.encoded, df33.value)
-            } else false
+            val df31 = sigTlvs.find(0xDF31)
+            val df32 = sigTlvs.find(0xDF32)
+            val df33 = sigTlvs.find(0xDF33)
+            df31 != null && df32 != null && df33 != null && sha256Rsa(caKey, df31.encoded + df32.encoded, df33.value)
         } else null
 
         // DF52 = Sign_CA(SHA-256(DF51 TLV))
@@ -62,15 +72,16 @@ object KenmenVerifier {
         } else null
 
         // 80 2A の応答 = Sign_card(DigestInfo(challenge))
-        val cardAuthOk = if (cardKeyTlv != null && raw.challengeDigestInfo != null && raw.challengeSignature != null) {
-            runCatching {
-                Signature.getInstance("NONEwithRSA").run {
-                    initVerify(cardKeyTlv.publicKey)
-                    update(raw.challengeDigestInfo)
-                    verify(raw.challengeSignature)
-                }
-            }.getOrDefault(false)
-        } else null
+        val cardAuthOk =
+            if (cardKeyTlv != null && raw.challengeDigestInfo != null && raw.challengeSignature != null) {
+                runCatching {
+                    Signature.getInstance("NONEwithRSA").run {
+                        initVerify(cardKeyTlv.publicKey)
+                        update(raw.challengeDigestInfo)
+                        verify(raw.challengeSignature)
+                    }
+                }.getOrDefault(false)
+            } else null
 
         return KenmenVerification(hashOk, attrSigOk, cardKeyOk, cardAuthOk)
     }
@@ -95,14 +106,16 @@ object KenmenVerifier {
             ?.takeIf { it.find(0x90) != null && it.find(0x91) != null }
             ?: run {
                 // 識別子の長さが想定と違う場合に備えて "90 03" を探す
-                val i = (0 until v.size - 1).first { v[it] == 0x90.toByte() && v[it + 1] == 0x03.toByte() }
+                val i =
+                    (0 until v.size - 1).first { v[it] == 0x90.toByte() && v[it + 1] == 0x03.toByte() }
                 BerTlv.parseAll(v, i)
             }
         return rsaKey(items.find(0x91)!!.value, items.find(0x90)!!.value)
     }
 
     private fun rsaKey(n: ByteArray, e: ByteArray): PublicKey =
-        KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(BigInteger(1, n), BigInteger(1, e)))
+        KeyFactory.getInstance("RSA")
+            .generatePublic(RSAPublicKeySpec(BigInteger(1, n), BigInteger(1, e)))
 
     private fun sha256Rsa(key: PublicKey, data: ByteArray, sig: ByteArray): Boolean = runCatching {
         Signature.getInstance("SHA256withRSA").run { initVerify(key); update(data); verify(sig) }

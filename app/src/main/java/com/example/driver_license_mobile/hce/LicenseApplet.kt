@@ -100,14 +100,17 @@ class LicenseApplet(data: LicenseCardData) : Applet {
             // 短縮EF-ID 指定。P1 の b8-b6 は 100、b5-b1 が SFI
             if (c.p1 and 0x60 != 0) return ResponseApdu.status(StatusWord.INCORRECT_P1P2)
             val sfi = c.p1 and 0x1F
-            fid = files.keys.firstOrNull { it and 0x1F == sfi } ?: return ResponseApdu.status(StatusWord.FILE_NOT_FOUND)
+            fid = files.keys.firstOrNull { it and 0x1F == sfi } ?: return ResponseApdu.status(
+                StatusWord.FILE_NOT_FOUND
+            )
             currentEf = fid
             offset = c.p2
         } else {
             fid = currentEf ?: return ResponseApdu.status(StatusWord.NO_CURRENT_EF)
             offset = (c.p1 shl 8) or c.p2
         }
-        val ef = files[fid] ?: return ResponseApdu.status(StatusWord.INCOMPATIBLE_FILE) // 0006 は読めない
+        val ef =
+            files[fid] ?: return ResponseApdu.status(StatusWord.INCOMPATIBLE_FILE) // 0006 は読めない
         if (ef.needsPin && !verified) return ResponseApdu.status(StatusWord.SECURITY_NOT_SATISFIED)
         if (offset > ef.content.size) return ResponseApdu.status(StatusWord.WRONG_P1P2)
 
@@ -126,6 +129,7 @@ class LicenseApplet(data: LicenseCardData) : Applet {
         /** `C1 01 01`：暗証番号（PIN）を設定する */
         private val PIN_SETTING_SET = byteArrayOf(0xC1.toByte(), 0x01, 0x01)
 
-        fun isFourDigits(b: ByteArray): Boolean = b.size == 4 && b.all { it in '0'.code.toByte()..'9'.code.toByte() }
+        fun isFourDigits(b: ByteArray): Boolean =
+            b.size == 4 && b.all { it in '0'.code.toByte()..'9'.code.toByte() }
     }
 }

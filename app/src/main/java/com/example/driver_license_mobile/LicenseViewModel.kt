@@ -26,9 +26,11 @@ import java.io.IOException
 sealed interface UiState {
     data object Loading : UiState
     data class Home(val stored: LicenseViewData?) : UiState
+
     /** カード待ち。この状態のときだけ NFC リーダモードを有効にする */
     data object Scanning : UiState
     data object Reading : UiState
+
     /** [detail] は原因の例外（不具合調査用） */
     data class Error(val message: String, val detail: String? = null) : UiState
 }
@@ -47,7 +49,9 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     var message: String? by mutableStateOf(null)
         private set
 
-    fun clearMessage() { message = null }
+    fun clearMessage() {
+        message = null
+    }
 
     /** スキャン中だけ保持し、終わったらすぐ捨てる */
     private var pending: ReadRequest? = null
@@ -94,7 +98,12 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
                     IsoDepTransport.connect(tag).use { MynaLicenseReader(it).read(request) }
                 }
                 withContext(Dispatchers.IO) { store.save(data) }
-                UiState.Home(withContext(Dispatchers.IO) { LicenseViewData.from(data, trustStore()) })
+                UiState.Home(withContext(Dispatchers.IO) {
+                    LicenseViewData.from(
+                        data,
+                        trustStore()
+                    )
+                })
             } catch (e: CardException) {
                 Log.w(TAG, "read failed", e)
                 UiState.Error(e.message ?: "読み取りに失敗しました", e.cause?.let(::describe))
@@ -136,7 +145,8 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
         build: (LicenseCardData?) -> LicenseCardData,
     ) {
         if (bytes.size > maxSize) {
-            message = "${name}は${maxSize}バイト以下にしてください（選択したファイルは${bytes.size}バイト）"
+            message =
+                "${name}は${maxSize}バイト以下にしてください（選択したファイルは${bytes.size}バイト）"
             return
         }
         viewModelScope.launch {

@@ -23,7 +23,10 @@ sealed interface KenmenPin {
 
     /** 券面事項入力補助用暗証番号（4桁、試行3回） */
     class InputHelper(pin: String) : KenmenPin {
-        init { require(pin.length == 4 && pin.all { it in '0'..'9' }) { "券面事項入力補助用暗証番号は4桁の数字です" } }
+        init {
+            require(pin.length == 4 && pin.all { it in '0'..'9' }) { "券面事項入力補助用暗証番号は4桁の数字です" }
+        }
+
         override val ef = KenmenEf.PIN_HOJO
         override val label = "券面事項入力補助用暗証番号"
         override val bytes: ByteArray = pin.toByteArray(Charsets.US_ASCII)
@@ -36,9 +39,11 @@ sealed interface KenmenPin {
             require(expiryYyyy.length == 4 && expiryYyyy.all(Char::isDigit)) { "有効期限は西暦4桁です" }
             require(securityCode.length == 4 && securityCode.all(Char::isDigit)) { "セキュリティコードは4桁です" }
         }
+
         override val ef = KenmenEf.PIN_B
         override val label = "暗証番号B"
-        override val bytes: ByteArray = (birthYyMmDd + expiryYyyy + securityCode).toByteArray(Charsets.US_ASCII)
+        override val bytes: ByteArray =
+            (birthYyMmDd + expiryYyyy + securityCode).toByteArray(Charsets.US_ASCII)
     }
 }
 
@@ -64,7 +69,8 @@ class MynaLicenseReader(
 
         session.selectEf(LicenseEf.PIN_SETTING)
         val pinSetting = session.readBinaryAll()
-        val pin = if (isPinSet(pinSetting)) request.licensePin.toByteArray(Charsets.US_ASCII) else LicenseEf.DEFAULT_PIN
+        val pin =
+            if (isPinSet(pinSetting)) request.licensePin.toByteArray(Charsets.US_ASCII) else LicenseEf.DEFAULT_PIN
         // 試行10回。残り3回以下なら自動では照合しない
         session.verifyGuarded(LicenseEf.PIN, pin, "マイナ免許証の暗証番号", minRemaining = 3)
 
@@ -112,14 +118,29 @@ class MynaLicenseReader(
     companion object {
         /** `C1 01 xx` の b1 が 1 なら PIN を設定している */
         fun isPinSet(pinSetting: ByteArray): Boolean {
-            if (pinSetting.size >= 3 && pinSetting[0] == 0xC1.toByte() && pinSetting[1] == 0x01.toByte()) {
-                return pinSetting[2].toInt() and 0x01 == 1
-            }
-            return true // 不明なら設定ありとして扱う
+            return !(pinSetting.size >= 3 && pinSetting[0] == 0xC1.toByte() && pinSetting[1] == 0x01.toByte()) || pinSetting[2].toInt() and 0x01 == 1 // 不明なら設定ありとして扱う
         }
 
         private val SHA256_PREFIX = byteArrayOf(
-            0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20,
+            0x30,
+            0x31,
+            0x30,
+            0x0D,
+            0x06,
+            0x09,
+            0x60,
+            0x86.toByte(),
+            0x48,
+            0x01,
+            0x65,
+            0x03,
+            0x04,
+            0x02,
+            0x01,
+            0x05,
+            0x00,
+            0x04,
+            0x20,
         )
 
         /** 32バイトのハッシュ値を DigestInfo（SHA-256）で包む */

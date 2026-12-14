@@ -28,7 +28,15 @@ class CardSession(private val transport: ApduTransport) {
     }
 
     fun selectEf(fid: Int) {
-        val r = exchange(CommandApdu(0x00, MynaIns.SELECT, 0x02, 0x0C, byteArrayOf((fid shr 8).toByte(), fid.toByte())))
+        val r = exchange(
+            CommandApdu(
+                0x00,
+                MynaIns.SELECT,
+                0x02,
+                0x0C,
+                byteArrayOf((fid shr 8).toByte(), fid.toByte())
+            )
+        )
         if (!r.isOk) throw CardException.Status(r.sw, "EF %04X の選択".format(fid))
     }
 
@@ -60,7 +68,11 @@ class CardSession(private val transport: ApduTransport) {
                     offset += r.data.size
                     if (r.data.size < le || r.data.isEmpty()) break
                 }
-                r.sw == StatusWord.END_OF_FILE -> { out.write(r.data); break }
+
+                r.sw == StatusWord.END_OF_FILE -> {
+                    out.write(r.data); break
+                }
+
                 r.sw == StatusWord.WRONG_P1P2 && offset > 0 -> break
                 else -> throw readError(r.sw)
             }
@@ -100,6 +112,7 @@ class CardSession(private val transport: ApduTransport) {
                 if (remain == 0) throw CardException.PinBlocked(pinName)
                 throw CardException.WrongPin(remain, pinName)
             }
+
             r.sw == StatusWord.AUTH_BLOCKED -> throw CardException.PinBlocked(pinName)
             else -> throw CardException.Status(r.sw, "${pinName}の照合")
         }
@@ -114,13 +127,17 @@ class CardSession(private val transport: ApduTransport) {
         val remain = remainingTries()
         if (remain == Int.MAX_VALUE) return
         if (remain == 0) throw CardException.PinBlocked(pinName)
-        if (remain != null && remain <= minRemaining) throw CardException.RetryGuard(remain, pinName)
+        if (remain != null && remain <= minRemaining) throw CardException.RetryGuard(
+            remain,
+            pinName
+        )
         verify(pin, pinName)
     }
 
     /** `80 2A 00 00 Lc <DigestInfo> 00`：カード秘密鍵での署名。非対応なら null。 */
     fun computeSignature(digestInfo: ByteArray): ByteArray? {
-        val r = exchange(CommandApdu(0x80, MynaIns.COMPUTE_SIGNATURE, 0x00, 0x00, digestInfo, ne = 256))
+        val r =
+            exchange(CommandApdu(0x80, MynaIns.COMPUTE_SIGNATURE, 0x00, 0x00, digestInfo, ne = 256))
         return if (r.isOk) r.data else null
     }
 }

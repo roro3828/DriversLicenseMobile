@@ -39,6 +39,7 @@ object MynaIns {
     const val SELECT = 0xA4
     const val READ_BINARY = 0xB0
     const val VERIFY = 0x20
+
     /** カード秘密鍵による署名（券面事項入力補助AP）。CLA=80 */
     const val COMPUTE_SIGNATURE = 0x2A
 }

@@ -27,7 +27,11 @@ object LicenseTlv {
                 if (p >= b.size) throw TlvFormatException("truncated length")
                 b[p++].toInt() and 0xFF
             }
-            if (p + length > b.size) throw TlvFormatException("value overruns buffer (tag %X)".format(tag))
+            if (p + length > b.size) throw TlvFormatException(
+                "value overruns buffer (tag %X)".format(
+                    tag
+                )
+            )
             out += Tlv(tag, b, start, p, p + length)
             p += length
         }
@@ -38,9 +42,13 @@ object LicenseTlv {
     fun encode(entries: List<Pair<Int, ByteArray>>, padTo: Int? = null): ByteArray {
         val out = ByteArrayOutputStream()
         for ((tag, value) in entries) {
-            if (tag >= 0x100) { out.write(0x01); out.write(tag and 0xFF) } else out.write(tag)
+            if (tag >= 0x100) {
+                out.write(0x01); out.write(tag and 0xFF)
+            } else out.write(tag)
             val len = value.size
-            if (len < 0x80) out.write(len) else { out.write(0x82); out.write(len shr 8); out.write(len and 0xFF) }
+            if (len < 0x80) out.write(len) else {
+                out.write(0x82); out.write(len shr 8); out.write(len and 0xFF)
+            }
             out.write(value)
         }
         val bytes = out.toByteArray()

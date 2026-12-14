@@ -66,7 +66,8 @@ class DriverLicense(
         }
 
     companion object {
-        private val CONDITION_TAGS = listOf(0xC6, 0xC7, 0xC8, 0xC9, 0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1, 0xD2, 0xD3)
+        private val CONDITION_TAGS =
+            listOf(0xC6, 0xC7, 0xC8, 0xC9, 0xCC, 0xCD, 0xCE, 0xCF, 0xD0, 0xD1, 0xD2, 0xD3)
         private val MISSING_CHAR_TAGS = listOf(0xCA, 0xCB, 0xD4, 0xD5, 0xD6)
         private val REMARK_TAGS = (0xD7..0xDE).toList()
         private val RESERVED_TAGS = (0xDF..0xE6).toList()
@@ -77,7 +78,8 @@ class DriverLicense(
             fun bytes(tag: Int) = f.find(tag)?.value?.takeIf { it.isNotEmpty() }
             fun jis(tag: Int) = bytes(tag)?.let(JisText::decodeJisX0208)?.takeIf { it.isNotBlank() }
             fun date(tag: Int) = bytes(tag)?.let(EraDate::parse)
-            fun ascii(tag: Int) = bytes(tag)?.let(JisText::decodeJisX0201)?.takeIf { it.isNotBlank() }
+            fun ascii(tag: Int) =
+                bytes(tag)?.let(JisText::decodeJisX0201)?.takeIf { it.isNotBlank() }
 
             return DriverLicense(
                 drivingHistoryDate = date(0xC2),
@@ -117,7 +119,8 @@ class LicenseSignatureRecord(
     companion object {
         fun parse(record: ByteArray): LicenseSignatureRecord {
             val f = LicenseTlv.parse(record)
-            fun ascii(tag: Int) = f.find(tag)?.value?.let(JisText::decodeJisX0201)?.takeIf { it.isNotBlank() }
+            fun ascii(tag: Int) =
+                f.find(tag)?.value?.let(JisText::decodeJisX0201)?.takeIf { it.isNotBlank() }
             return LicenseSignatureRecord(
                 signature = f.find(0x108)?.value ?: ByteArray(0),
                 serialNumber = ascii(0x109),
@@ -136,9 +139,12 @@ data class Jp2Info(val width: Int, val height: Int, val components: Int) {
             // 'ihdr' box: HEIGHT(4) WIDTH(4) NC(2) ...
             val idx = indexOf(b, byteArrayOf(0x69, 0x68, 0x64, 0x72))
             if (idx < 0 || idx + 14 > b.size) return null
-            fun u32(o: Int) = ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
-                ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
-            val h = u32(idx + 4); val w = u32(idx + 8)
+            fun u32(o: Int) =
+                ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
+                        ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
+
+            val h = u32(idx + 4)
+            val w = u32(idx + 8)
             val nc = ((b[idx + 12].toInt() and 0xFF) shl 8) or (b[idx + 13].toInt() and 0xFF)
             return Jp2Info(w, h, nc)
         }

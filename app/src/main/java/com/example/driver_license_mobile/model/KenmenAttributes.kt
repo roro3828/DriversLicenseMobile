@@ -22,7 +22,9 @@ class KenmenAttributes(
 
     val birthDateLabel: String?
         get() = birthDate?.let {
-            if (it.length == 8) "${it.substring(0, 4)}年${it.substring(4, 6).toInt()}月${it.substring(6, 8).toInt()}日" else it
+            if (it.length == 8) "${it.substring(0, 4)}年${
+                it.substring(4, 6).toInt()
+            }月${it.substring(6, 8).toInt()}日" else it
         }
 
     companion object {

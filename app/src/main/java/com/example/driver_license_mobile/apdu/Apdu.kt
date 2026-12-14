@@ -55,16 +55,31 @@ class CommandApdu(
         /** HCE 等で受け取ったバイト列をパースする。不正な形式は [IllegalArgumentException]。 */
         fun parse(b: ByteArray): CommandApdu {
             require(b.size >= 4) { "APDU too short" }
-            val cla = b.u(0); val ins = b.u(1); val p1 = b.u(2); val p2 = b.u(3)
+            val cla = b.u(0)
+            val ins = b.u(1)
+            val p1 = b.u(2)
+            val p2 = b.u(3)
             if (b.size == 4) return CommandApdu(cla, ins, p1, p2)
-            if (b.size == 5) return CommandApdu(cla, ins, p1, p2, ne = b.u(4).let { if (it == 0) 256 else it })
+            if (b.size == 5) return CommandApdu(
+                cla,
+                ins,
+                p1,
+                p2,
+                ne = b.u(4).let { if (it == 0) 256 else it })
             if (b.u(4) != 0) {
                 val lc = b.u(4)
                 val data = b.copyOfRange(5, 5 + lc.coerceAtMost(b.size - 5))
                 require(data.size == lc) { "Lc mismatch" }
                 return when (b.size) {
                     5 + lc -> CommandApdu(cla, ins, p1, p2, data)
-                    6 + lc -> CommandApdu(cla, ins, p1, p2, data, b.u(5 + lc).let { if (it == 0) 256 else it })
+                    6 + lc -> CommandApdu(
+                        cla,
+                        ins,
+                        p1,
+                        p2,
+                        data,
+                        b.u(5 + lc).let { if (it == 0) 256 else it })
+
                     else -> throw IllegalArgumentException("bad short APDU length")
                 }
             }
@@ -80,6 +95,7 @@ class CommandApdu(
                     val le = (b.u(7 + n) shl 8) or b.u(8 + n)
                     CommandApdu(cla, ins, p1, p2, data, if (le == 0) 65536 else le)
                 }
+
                 else -> throw IllegalArgumentException("bad extended APDU length")
             }
         }
@@ -98,7 +114,10 @@ class ResponseApdu(val data: ByteArray, val sw: Int) {
     companion object {
         fun parse(b: ByteArray): ResponseApdu {
             require(b.size >= 2) { "response too short" }
-            return ResponseApdu(b.copyOfRange(0, b.size - 2), (b.u(b.size - 2) shl 8) or b.u(b.size - 1))
+            return ResponseApdu(
+                b.copyOfRange(0, b.size - 2),
+                (b.u(b.size - 2) shl 8) or b.u(b.size - 1)
+            )
         }
 
         fun status(sw: Int) = ResponseApdu(ByteArray(0), sw)

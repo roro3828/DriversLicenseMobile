@@ -20,8 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -54,35 +54,55 @@ fun ReadForm(onSubmit: (ReadRequest) -> Unit, onCancel: () -> Unit, modifier: Mo
     }.getOrNull()
 
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("マイナ免許証の読み取り", style = MaterialTheme.typography.titleLarge)
         Text(
             "マイナンバーカードに記録した運転免許情報を読み取ります。" +
-                "暗証番号はカードとの照合にだけ使い、保存しません。",
+                    "暗証番号はカードとの照合にだけ使い、保存しません。",
             style = MaterialTheme.typography.bodyMedium,
         )
 
         DigitsField(pin, { pin = it }, "マイナ免許証の暗証番号（4桁）", 4)
         Text(
             "カードに暗証番号を設定していない場合は、何を入力しても照合には使われません。" +
-                "残り試行回数が3回以下の場合は、ロック防止のため照合しません。",
+                    "残り試行回数が3回以下の場合は、ロック防止のため照合しません。",
             style = MaterialTheme.typography.bodySmall,
         )
 
         Text("氏名・住所などの読み取り（任意）", style = MaterialTheme.typography.titleMedium)
         ModeOption("読み取らない（免許情報のみ）", mode == KenmenMode.NONE) { mode = KenmenMode.NONE }
-        ModeOption("券面事項入力補助用暗証番号（4桁）で読む", mode == KenmenMode.HOJO_PIN) { mode = KenmenMode.HOJO_PIN }
-        ModeOption("暗証番号B（生年月日＋有効期限＋セキュリティコード）で読む", mode == KenmenMode.PIN_B) { mode = KenmenMode.PIN_B }
+        ModeOption("券面事項入力補助用暗証番号（4桁）で読む", mode == KenmenMode.HOJO_PIN) {
+            mode = KenmenMode.HOJO_PIN
+        }
+        ModeOption(
+            "暗証番号B（生年月日＋有効期限＋セキュリティコード）で読む",
+            mode == KenmenMode.PIN_B
+        ) { mode = KenmenMode.PIN_B }
 
         when (mode) {
-            KenmenMode.HOJO_PIN -> DigitsField(hojoPin, { hojoPin = it }, "券面事項入力補助用暗証番号（4桁）", 4)
+            KenmenMode.HOJO_PIN -> DigitsField(
+                hojoPin,
+                { hojoPin = it },
+                "券面事項入力補助用暗証番号（4桁）",
+                4
+            )
+
             KenmenMode.PIN_B -> {
                 DigitsField(birth, { birth = it }, "生年月日（YYMMDD）", 6, secret = false)
-                DigitsField(expiry, { expiry = it }, "カードの有効期限の西暦（YYYY）", 4, secret = false)
+                DigitsField(
+                    expiry,
+                    { expiry = it },
+                    "カードの有効期限の西暦（YYYY）",
+                    4,
+                    secret = false
+                )
                 DigitsField(code, { code = it }, "セキュリティコード（4桁）", 4)
             }
+
             KenmenMode.NONE -> {}
         }
         if (mode != KenmenMode.NONE) {
@@ -93,7 +113,9 @@ fun ReadForm(onSubmit: (ReadRequest) -> Unit, onCancel: () -> Unit, modifier: Mo
         }
 
         Row(
-            Modifier.fillMaxWidth().toggleable(ownCard, role = Role.Checkbox, onValueChange = { ownCard = it }),
+            Modifier
+                .fillMaxWidth()
+                .toggleable(ownCard, role = Role.Checkbox, onValueChange = { ownCard = it }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(ownCard, onCheckedChange = null)
@@ -116,7 +138,9 @@ fun ReadForm(onSubmit: (ReadRequest) -> Unit, onCancel: () -> Unit, modifier: Mo
 @Composable
 private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick),
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected, onClick = null)
@@ -125,7 +149,13 @@ private fun ModeOption(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DigitsField(value: String, onChange: (String) -> Unit, label: String, length: Int, secret: Boolean = true) {
+private fun DigitsField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    length: Int,
+    secret: Boolean = true
+) {
     OutlinedTextField(
         value = value,
         onValueChange = { v -> onChange(v.filter(Char::isDigit).take(length)) },

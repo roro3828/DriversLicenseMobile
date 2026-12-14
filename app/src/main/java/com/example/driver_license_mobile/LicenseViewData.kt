@@ -28,7 +28,10 @@ class LicenseViewData(
                 raw = raw,
                 license = license,
                 parseError = parsed.exceptionOrNull()?.message,
-                verification = LicenseSignatureVerifier(trust).verify(raw.licenseRecord, raw.signatureRecord),
+                verification = LicenseSignatureVerifier(trust).verify(
+                    raw.licenseRecord,
+                    raw.signatureRecord
+                ),
                 photoInfo = license?.photoJp2?.let(Jp2Info::parse),
                 attributes = raw.kenmen?.let { runCatching { KenmenAttributes.parse(it.attributes) }.getOrNull() },
                 kenmenVerification = raw.kenmen?.let(KenmenVerifier::verify),

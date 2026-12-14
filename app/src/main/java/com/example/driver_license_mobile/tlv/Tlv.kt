@@ -16,6 +16,7 @@ class Tlv(
 ) {
     val length: Int get() = end - valueStart
     val value: ByteArray get() = source.copyOfRange(valueStart, end)
+
     /** タグ・長さを含む TLV 全体 */
     val encoded: ByteArray get() = source.copyOfRange(start, end)
 
@@ -37,6 +38,7 @@ object BerTlv {
             if (p >= limit) throw TlvFormatException("truncated TLV at $offset")
             return b[p++].toInt() and 0xFF
         }
+
         val first = next()
         var tag = first
         if (first and 0x1F == 0x1F) {
@@ -50,7 +52,11 @@ object BerTlv {
         }
         val length = readLength(::next)
         val valueStart = p
-        if (valueStart + length > limit) throw TlvFormatException("value overruns buffer (tag %X)".format(tag))
+        if (valueStart + length > limit) throw TlvFormatException(
+            "value overruns buffer (tag %X)".format(
+                tag
+            )
+        )
         return Tlv(tag, b, offset, valueStart, valueStart + length)
     }
 
