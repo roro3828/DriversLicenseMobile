@@ -19,6 +19,7 @@ object LicenseEf {
     const val SIGNATURE = 0x001C    // WEF03 電子署名（584バイト、PIN）
 
     const val LICENSE_SIZE = 5845
+    const val SIGNATURE_SIZE = 584
 
     /** 暗証番号を設定しない場合のデフォルト PIN `****` */
     val DEFAULT_PIN: ByteArray = "****".toByteArray(Charsets.US_ASCII)

@@ -1,5 +1,7 @@
 package com.example.driver_license_mobile
 
+import android.content.Context
+import android.net.Uri
 import android.nfc.NfcAdapter
 import android.os.Bundle
 import android.widget.Toast
@@ -29,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +54,7 @@ import com.example.driver_license_mobile.ui.LicenseDetail
 import com.example.driver_license_mobile.ui.ReadForm
 import com.example.driver_license_mobile.ui.theme.Driver_license_mobileTheme
 import kotlinx.coroutines.launch
+import java.io.InputStream
 
 class MainActivity : ComponentActivity() {
     private val vm: LicenseViewModel by viewModels()
@@ -102,6 +106,14 @@ private fun App(vm: LicenseViewModel, nfcAvailable: Boolean, nfcEnabled: () -> B
     var showForm by rememberSaveable { mutableStateOf(false) }
     val state = vm.state
 
+    val context = LocalContext.current
+    LaunchedEffect(vm.message) {
+        vm.message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            vm.clearMessage()
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text("マイナ免許証リーダー") }) },
@@ -136,7 +148,15 @@ private fun App(vm: LicenseViewModel, nfcAvailable: Boolean, nfcEnabled: () -> B
                     modifier = m,
                 )
             } else {
-                Home(state.stored, nfcAvailable, onRead = { showForm = true }, onDelete = vm::deleteStored, modifier = m)
+                Home(
+                    state.stored,
+                    nfcAvailable,
+                    onRead = { showForm = true },
+                    onDelete = vm::deleteStored,
+                    onImportLicense = vm::importLicense,
+                    onImportSignature = vm::importSignature,
+                    modifier = m,
+                )
             }
         }
     }
@@ -148,6 +168,8 @@ private fun Home(
     nfcAvailable: Boolean,
     onRead: () -> Unit,
     onDelete: () -> Unit,
+    onImportLicense: (ByteArray) -> Unit,
+    onImportSignature: (ByteArray) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -158,6 +180,18 @@ private fun Home(
             val ok = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(jp2) } }.isSuccess
             Toast.makeText(context, if (ok) "書き出しました" else "書き出しに失敗しました", Toast.LENGTH_SHORT).show()
         }
+    }
+    val exportLicense = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BIN_MIME)) { uri ->
+        writeBytes(context, uri, stored?.raw?.licenseRecord, "免許情報")
+    }
+    val exportSignature = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BIN_MIME)) { uri ->
+        writeBytes(context, uri, stored?.raw?.signatureRecord, "電子署名")
+    }
+    val importLicense = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        readBytes(context, uri)?.let(onImportLicense)
+    }
+    val importSignature = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        readBytes(context, uri)?.let(onImportSignature)
     }
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -173,6 +207,26 @@ private fun Home(
             Button(onClick = onRead, enabled = nfcAvailable) { Text(if (stored == null) "カードを読み取る" else "読み取り直す") }
             if (stored != null) OutlinedButton(onClick = { confirmDelete = true }) { Text("削除") }
         }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("バイナリの書き出し／読み込み", style = MaterialTheme.typography.titleSmall)
+            if (stored != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ exportLicense.launch("license_001B.bin") }, Modifier.weight(1f)) { Text("免許情報を書き出す") }
+                    OutlinedButton({ exportSignature.launch("signature_001C.bin") }, Modifier.weight(1f)) { Text("署名を書き出す") }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ importLicense.launch(arrayOf("*/*")) }, Modifier.weight(1f)) { Text("免許情報を読み込む") }
+                OutlinedButton({ importSignature.launch(arrayOf("*/*")) }, Modifier.weight(1f)) { Text("署名を読み込む") }
+            }
+            Text(
+                "免許情報は最大5845バイト、署名は最大584バイト。短いファイルは残りを0で埋めて保存します。" +
+                    "内容を解釈できなくても保存し、HCE ではそのまま応答します。",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         if (stored != null) HceSwitch()
         Text(
             "データはこの端末内にだけ暗号化して保存し、インターネットには送信しません（インターネット権限なし）。" +
@@ -218,6 +272,18 @@ private fun HceSwitch() {
         }
         Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.padding(start = 8.dp))
     }
+}
+
+/** 書き出すバイナリ（EF の生データ）の MIME。拡張子は .bin を使う */
+private const val BIN_MIME = "application/octet-stream"
+
+private fun readBytes(context: Context, uri: Uri?): ByteArray? =
+    uri?.let { runCatching { context.contentResolver.openInputStream(it)?.use(InputStream::readBytes) }.getOrNull() }
+
+private fun writeBytes(context: Context, uri: Uri?, bytes: ByteArray?, label: String) {
+    if (uri == null || bytes == null) return
+    val ok = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }.isSuccess
+    Toast.makeText(context, if (ok) "${label}を書き出しました" else "書き出しに失敗しました", Toast.LENGTH_SHORT).show()
 }
 
 @Composable

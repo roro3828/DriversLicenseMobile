@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.driver_license_mobile.card.CardException
+import com.example.driver_license_mobile.card.LicenseCardData
+import com.example.driver_license_mobile.card.LicenseEf
+import com.example.driver_license_mobile.card.LicenseImport
 import com.example.driver_license_mobile.card.MynaLicenseReader
 import com.example.driver_license_mobile.card.ReadRequest
 import com.example.driver_license_mobile.hce.HceSettings
@@ -39,6 +42,12 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
 
     var state: UiState by mutableStateOf(UiState.Loading)
         private set
+
+    /** インポート・書き出しの結果メッセージ（トースト用の1回限り）。表示したら [clearMessage] で消す */
+    var message: String? by mutableStateOf(null)
+        private set
+
+    fun clearMessage() { message = null }
 
     /** スキャン中だけ保持し、終わったらすぐ捨てる */
     private var pending: ReadRequest? = null
@@ -102,6 +111,48 @@ class LicenseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun describe(e: Throwable) = "${e.javaClass.simpleName}: ${e.message ?: ""}"
+
+    /** エクスポートしたバイナリから免許情報（EF 001B、5845バイト以下）を取り込む */
+    fun importLicense(bytes: ByteArray) =
+        importPart("免許情報", bytes, LicenseEf.LICENSE_SIZE, parses = true) { cur ->
+            LicenseImport.withLicense(cur, bytes, System.currentTimeMillis())
+        }
+
+    /** エクスポートしたバイナリから電子署名（EF 001C、584バイト以下）を取り込む */
+    fun importSignature(bytes: ByteArray) =
+        importPart("電子署名", bytes, LicenseEf.SIGNATURE_SIZE, parses = false) { cur ->
+            LicenseImport.withSignature(cur, bytes, System.currentTimeMillis())
+        }
+
+    /**
+     * 上限を超えていなければ、[build] で既存データにマージして保存し、ホームを作り直す。
+     * 解釈に失敗しても保存する（画面に解釈エラーを出す）。[parses] が true のときだけ解釈失敗をメッセージに添える。
+     */
+    private fun importPart(
+        name: String,
+        bytes: ByteArray,
+        maxSize: Int,
+        parses: Boolean,
+        build: (LicenseCardData?) -> LicenseCardData,
+    ) {
+        if (bytes.size > maxSize) {
+            message = "${name}は${maxSize}バイト以下にしてください（選択したファイルは${bytes.size}バイト）"
+            return
+        }
+        viewModelScope.launch {
+            val view = withContext(Dispatchers.IO) {
+                val merged = build(runCatching { store.load() }.getOrNull())
+                store.save(merged)
+                LicenseViewData.from(merged, trustStore())
+            }
+            message = if (parses && view.license == null) {
+                "${name}を保存しました（内容を解釈できませんでした）"
+            } else {
+                "${name}を保存しました"
+            }
+            state = UiState.Home(view)
+        }
+    }
 
     fun deleteStored() {
         viewModelScope.launch {
